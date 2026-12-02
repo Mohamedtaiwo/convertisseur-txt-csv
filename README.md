@@ -10,10 +10,11 @@ Un petit outil web, gratuit et simple, pour transformer un fichier texte (`.txt`
 
 Beaucoup de logiciels et de sites (banque, mutuelle, carnet d'adresses, inventaire…) permettent d'exporter des données dans un fichier texte (`.txt`). Ouvert tel quel dans Excel, ce fichier s'affiche souvent mal : tout est entassé dans une seule colonne, ou les accents sont remplacés par des signes bizarres (`Ã©` au lieu de `é`).
 
-La page propose **deux outils**, au choix dès l'accueil :
+La page propose **trois outils**, au choix dès l'accueil :
 
 - **TXT en CSV** : transforme le fichier en `.csv` qu'Excel ouvre proprement, avec une colonne par information et des accents corrects ;
-- **TXT en tableau croisé dynamique** : transforme le fichier en classeur Excel (`.xlsx`) contenant un vrai tableau croisé dynamique (voir [plus bas](#tableau-croisé-dynamique)).
+- **TXT en tableau croisé dynamique** : transforme le fichier en classeur Excel (`.xlsx`) contenant un vrai tableau croisé dynamique (voir [plus bas](#tableau-croisé-dynamique)) ;
+- **Revue des comptes** : passe en revue les comptes d'une balance (classeur Excel, `.csv` ou `.txt`) avec les règles de revue, et fait ressortir les anomalies dans un classeur Excel (voir [plus bas](#revue-des-comptes)).
 
 ## Comment l'utiliser
 
@@ -55,6 +56,62 @@ Le second outil de la page crée un fichier Excel (`.xlsx`) contenant vos donné
 5. Cliquez sur **Télécharger le tableau croisé (Excel)**. Le fichier `releve.txt` devient `releve - tableau croisé.xlsx`.
 
 Dans Excel, le tableau croisé est sur la première feuille, vos données sur la feuille « Données ». Excel calcule le tableau croisé à l'ouverture : si un bandeau « Mode protégé » s'affiche (fichier venant d'Internet), cliquez sur **Activer la modification** pour qu'il se remplisse.
+
+## Revue des comptes
+
+Le troisième outil passe en revue les comptes d'une **balance** (balance générale ou auxiliaire, arrêtée en cours d'exercice ou à la clôture) et fait ressortir les anomalies éventuelles dans un fichier Excel.
+
+**Les seuls contrôles appliqués sont ceux du référentiel de règles**, tiré des documents qui font foi : aucun contrôle, ratio ou élément n'est ajouté. L'outil signale, il ne corrige rien : chaque anomalie reste à analyser et à justifier.
+
+1. Sur l'accueil, choisissez l'outil **Revue des comptes**, puis votre balance : un classeur Excel `.xlsx`, ou un fichier `.csv` ou `.txt`. (Un classeur à l'ancien format `.xls`, ou protégé par un mot de passe, s'enregistre d'abord en `.xlsx` depuis Excel.)
+2. Vérifiez le tableau. Les colonnes de la balance sont reconnues toutes seules : numéro de compte, intitulé, soldes de clôture (débit et crédit, ou une seule colonne) et, si la balance les donne, **soldes d'ouverture** et **mouvements**. Corrigez-les dans les listes si besoin. Les lignes de titre et de total sont ignorées. D'un classeur, seule la première feuille qui contient des données est lue.
+3. Les règles intégrées au site sont appliquées aussitôt. Pour utiliser les vôtres, cliquez sur **Utiliser mon propre fichier de règles** : elles restent chargées pour les balances suivantes, jusqu'à ce que vous changiez d'outil ou quittiez la page.
+4. Cliquez sur **Télécharger la revue (Excel)**. Le fichier `balance.xlsx` devient `balance - revue des comptes.xlsx`.
+
+Le classeur de revue contient cinq feuilles :
+
+| Feuille | Contenu |
+|---|---|
+| **Synthèse** | La balance et le référentiel utilisés, la date, le nombre de comptes revus et d'anomalies, les totaux lus dans la balance (pour vérifier qu'elle a été lue en entier), le décompte par partie du document. |
+| **Anomalies** | Une ligne par anomalie : compte, solde, anomalie signalée, règle concernée, document source et référence dans ce document, et trois colonnes à compléter : niveau de risque, correction recommandée, analyse / justification. |
+| **Comptes revus** | Tous les comptes de la balance (ouverture, mouvements, solde), les règles appliquées à chacun et le résultat : anomalie signalée, aucune anomalie signalée, ou aucune règle applicable. |
+| **Règles** | Les règles appliquées, avec la façon dont chacune est mise en œuvre, le nombre de comptes concernés et d'anomalies. Une règle qui demande des colonnes absentes de la balance y est marquée « non applicable ». |
+| **Contrôles manuels** | Les points des documents que la balance seule ne permet pas de contrôler (jugement, seuil non fixé, pièces absentes) : ils restent à réaliser par le réviseur, avec une colonne « Conclusion » à compléter. |
+
+### Le référentiel intégré
+
+Le fichier `js/regles-revue.js` transcrit, contrôle par contrôle, le document « Prompt pour la revue des comptes - essai » (dix familles de contrôles, référentiel comptable OHADA). Chaque ligne cite le texte du document et la partie où il se trouve.
+
+- Un contrôle que la balance permet de faire est traduit en mécanisme : sens du solde selon la nature du compte, solde nul, compte sans mouvement, solde d'ouverture non apuré, équilibre de la balance. La colonne « Précision » dit comment.
+- Un contrôle qui demande un jugement, un seuil que le document ne fixe pas, ou des pièces absentes de la balance est marqué « Manuel » : l'outil ne le fait pas et le liste dans la feuille « Contrôles manuels ». Il ne propose ni niveau de risque, ni écriture de correction.
+- Les numéros de comptes viennent du plan comptable SYSCOHADA, auquel le document renvoie. **Cette correspondance est à faire valider par le comptable avant toute utilisation réelle.**
+
+« Créances anciennes » et « dettes anciennes » : une balance ne donne pas l'âge des soldes. L'outil signale la part du solde d'ouverture que les règlements de la période n'ont pas couverte ; elle est, au minimum, antérieure à la période. Une créance ancienne masquée par des règlements récents n'est donc pas signalée.
+
+### Le fichier de règles
+
+C'est un tableau enregistré en `.xlsx`, `.csv` ou `.txt`, avec une ligne par règle. Sa première ligne donne les titres des colonnes (dans n'importe quel ordre) :
+
+| Colonne | Contenu |
+|---|---|
+| **Comptes** (obligatoire) | Le début des numéros de compte visés : `401`, `47, 58`, un intervalle `60 à 62`, ou `Tous`. |
+| **Contrôle** (obligatoire) | `Solde débiteur`, `Solde créditeur`, `Solde nul`, `Maximum`, `Sans mouvement`, `Ouverture débitrice non apurée`, `Ouverture créditrice non apurée`, `Équilibre` (de la balance), ou `Manuel` (contrôle laissé au réviseur : listé, jamais appliqué). |
+| **Seuil** | Le montant à ne pas dépasser, pour le contrôle `Maximum`. |
+| **Sauf** | Les comptes à ne pas contrôler parmi ceux visés : `409`. |
+| **Règle** | Le numéro ou le code de la règle. |
+| **Libellé** | Le texte de la règle, tel qu'il figure dans le document. |
+| **Précision** | Comment la règle est appliquée, ou pourquoi elle est laissée au réviseur. |
+| **Document** | Le nom du document d'où vient la règle. |
+| **Référence** | L'endroit où la trouver dans ce document : page, article, paragraphe. |
+
+Une ligne illisible (comptes ou contrôle non reconnus) est écartée et signalée dans la page : rien n'est deviné. Un écart d'un demi-centime n'est pas une anomalie. Le contrôle `Équilibre` n'est pas appliqué à une balance auxiliaire (une seule classe de comptes), qui n'est pas équilibrée par nature.
+
+Le fichier de règles, comme la balance, reste sur votre ordinateur. Le fichier `js/regles-revue.js`, lui, est public : n'y mettez que des règles dont la publication est autorisée.
+
+Pour essayer l'outil :
+
+- `exemples/balance-ohada-fictive.xlsx` : une balance inventée au plan SYSCOHADA, avec quelques anomalies glissées exprès (banque et caisse créditrices, client créditeur, fournisseur débiteur, créance et dette anciennes…), à passer en revue avec le référentiel intégré ;
+- `exemples/balance-fictive.txt` et `exemples/regles-fictives.txt` : une balance et un fichier de règles au plan comptable français. **Ces règles d'exemple sont inventées pour la démonstration : elles ne viennent d'aucun document et ne doivent pas servir à une vraie revue.**
 
 ## Confidentialité
 
@@ -107,8 +164,11 @@ Avec le format **CSV standard** ouvert dans un tableur, une valeur qui commence 
 | `index.html`, `style.css` | La page. |
 | `js/conversion.js` | Toute la logique de conversion, en fonctions pures (aucun accès au réseau ni à la page). |
 | `js/tcd.js` | Le tableau croisé dynamique : préparation des données (nombres, dates), proposition automatique, calcul de l'aperçu, et fabrication du fichier `.xlsx` (sans aucune bibliothèque). Les adresses `schemas.openxmlformats.org` qu'il contient sont des noms de format exigés par Excel, jamais chargés. |
+| `js/classeur.js` | La lecture d'un classeur Excel `.xlsx` (archive ZIP, décompression, XML), sans aucune bibliothèque. Chaque fichier décompressé est vérifié par sa somme de contrôle : une erreur de lecture donne un refus, jamais un montant faux. |
+| `js/revue.js` | La revue des comptes : reconnaissance des colonnes de la balance, lecture du fichier de règles, application des règles, et fabrication du classeur de revue. Aucune règle n'y est écrite, seulement des mécanismes. |
+| `js/regles-revue.js` | Le référentiel de règles intégré au site : la transcription du document de revue, à faire valider par le comptable. |
 | `js/app.js` | L'interface : choix du fichier, aperçu, téléchargement, effacement des données. |
-| `exemples/` | Trois fichiers `.txt` de démonstration, aux données fictives. |
+| `exemples/` | Des fichiers de démonstration (`.txt` et un classeur `.xlsx`), aux données fictives. |
 | `tests/` | Les tests automatiques. |
 | `vercel.json` | Les règles de sécurité envoyées par l'hébergeur (Vercel) : les mêmes que dans la page, plus l'interdiction d'afficher l'outil à l'intérieur d'un autre site. |
 
@@ -116,7 +176,9 @@ Fichiers d'exemple :
 
 - `contacts-utf8.txt` : UTF-8, points-virgules, valeurs entre guillemets contenant un point-virgule, des guillemets et un retour à la ligne ;
 - `inventaire-windows1252.txt` : Windows-1252 avec fins de ligne Windows, tabulations, une ligne vide ;
-- `budget-espaces-alignes.txt` : UTF-8 avec BOM, colonnes alignées par des espaces.
+- `budget-espaces-alignes.txt` : UTF-8 avec BOM, colonnes alignées par des espaces ;
+- `balance-fictive.txt` et `regles-fictives.txt` : une balance et un fichier de règles inventés, pour essayer la revue des comptes.
+- `balance-ohada-fictive.xlsx` : une balance inventée au plan SYSCOHADA, dans un classeur Excel, avec soldes d'ouverture, mouvements et soldes de clôture.
 
 Aucune dépendance, aucune étape de construction. Les tests utilisent le module `node:test` intégré à Node.js (version 18.6 ou plus récente) :
 

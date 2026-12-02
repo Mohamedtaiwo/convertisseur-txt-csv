@@ -101,7 +101,8 @@ const INTERDITS_JS = [
 
 describe('Confidentialité : aucun envoi, aucun enregistrement', () => {
   it('les fichiers du site sont bien tous examinés', () => {
-    for (const attendu of ['index.html', 'style.css', 'js/app.js', 'js/conversion.js', 'favicon.svg']) {
+    for (const attendu of ['index.html', 'style.css', 'js/app.js', 'js/conversion.js', 'js/tcd.js', 'js/revue.js',
+      'js/regles-revue.js', 'js/classeur.js', 'favicon.svg']) {
       assert.ok(FICHIERS.includes(attendu), attendu + ' non examiné');
     }
   });
@@ -193,7 +194,8 @@ describe('Confidentialité : aucun envoi, aucun enregistrement', () => {
     const html = lire('index.html');
     for (const zone of [/<p id="resume-fichier"[^>]*translate="no"/, /<tbody translate="no">/,
       /<ul id="avertissements"[^>]*translate="no"/, /id="nom-telecharge" translate="no"/, /id="nom-numerote" translate="no"/,
-      /id="annonce"[^>]*translate="no"/]) {
+      /id="annonce"[^>]*translate="no"/, /<p id="resume-regles"[^>]*translate="no"/, /<ul id="avertissements-regles"[^>]*translate="no"/,
+      /<p id="resume-revue"[^>]*translate="no"/, /<table id="tableau-revue"[\s\S]*?<tbody translate="no">/]) {
       assert.ok(zone.test(html), zone.source);
     }
   });

@@ -1,0 +1,8 @@
+Règle;Comptes;Sauf;Contrôle;Seuil;Libellé;Document;Référence
+EX-01;401;;Solde créditeur;;EXEMPLE FICTIF pour essayer l'outil - ne provient d'aucun document;Exemple fictif;-
+EX-02;411;;Solde débiteur;;EXEMPLE FICTIF pour essayer l'outil - ne provient d'aucun document;Exemple fictif;-
+EX-03;47, 58;;Solde nul;;EXEMPLE FICTIF pour essayer l'outil - ne provient d'aucun document;Exemple fictif;-
+EX-04;512;;Solde débiteur;;EXEMPLE FICTIF pour essayer l'outil - ne provient d'aucun document;Exemple fictif;-
+EX-05;53;;Maximum;300,00;EXEMPLE FICTIF pour essayer l'outil - ne provient d'aucun document;Exemple fictif;-
+EX-06;60 à 62;;Solde débiteur;;EXEMPLE FICTIF pour essayer l'outil - ne provient d'aucun document;Exemple fictif;-
+EX-07;40;409;Solde créditeur;;EXEMPLE FICTIF pour essayer l'outil - ne provient d'aucun document;Exemple fictif;-

@@ -731,6 +731,31 @@ tbody th {
   white-space: normal;
 }
 
+/* ---- Revue des comptes ---- */
+
+.sous-titre {
+  margin: 1.75rem 0 0.6rem;
+  font-size: 1.15rem;
+  line-height: 1.3;
+}
+
+.details-regles p {
+  margin: 0.5rem 0;
+}
+
+.tableau-revue tbody td {
+  white-space: normal;
+  min-width: 7rem;
+}
+
+.tableau-revue tbody td.nombre {
+  white-space: nowrap;
+}
+
+.tableau-revue tbody td.constat {
+  min-width: 16rem;
+}
+
 /* ---- Pied de page ---- */
 
 .pied {

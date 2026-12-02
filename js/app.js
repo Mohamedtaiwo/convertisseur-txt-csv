@@ -10,6 +10,8 @@
 
   var C = window.ConversionCSV;
   var T = window.TableauCroise; // tableau croisé dynamique (peut manquer : le reste fonctionne)
+  var K = window.LectureClasseur; // lecture des classeurs Excel (.xlsx), pour la revue des comptes
+  var R = window.RevueComptes;  // revue des comptes d'une balance (peut manquer aussi)
 
   var TAILLE_MAX = 50 * 1024 * 1024; // 50 Mo
   var LIGNES_APERCU = 10;
@@ -35,8 +37,12 @@
   var TYPE_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
   var TEXTES_CALCULS = { somme: 'Somme', nombre: 'Nombre', moyenne: 'Moyenne', min: 'Minimum', max: 'Maximum' };
 
-  // Les deux outils proposés sur la page d'accueil.
-  var NOMS_OUTILS = { csv: 'TXT en CSV', tcd: 'TXT en tableau croisé dynamique' };
+  // Revue des comptes.
+  var LIGNES_APERCU_REVUE = 50;
+  var TYPES_FICHIERS = { texte: '.txt,text/plain', balance: '.xlsx,.txt,.csv,text/plain,text/csv,' + TYPE_XLSX };
+
+  // Les trois outils proposés sur la page d'accueil.
+  var NOMS_OUTILS = { csv: 'TXT en CSV', tcd: 'TXT en tableau croisé dynamique', revue: 'Revue des comptes' };
 
   var INSECABLE = '\u00A0'; // espace insécable (avant « : », « ? »… et dans « »)
 
@@ -46,7 +52,16 @@
     'binaire': "Ce fichier n'est pas un fichier texte. Choisissez un fichier dont le nom se termine par .txt.",
     'rtf': "Ce fichier est un document de traitement de texte (Word ou WordPad), pas un simple fichier texte. " +
       "Enregistrez-le d'abord au format " + guillemets('Texte (.txt)') + ', puis réessayez.',
-    'outil': "Choisissez d'abord ce que vous voulez faire" + INSECABLE + ': un fichier CSV ou un tableau croisé dynamique.',
+    'outil': "Choisissez d'abord ce que vous voulez faire" + INSECABLE + ': un fichier CSV, un tableau croisé dynamique ou une revue des comptes.',
+    'excel': "Ce classeur est à l'ancien format d'Excel (.xls), ou il est protégé par un mot de passe. Ouvrez-le dans Excel, " +
+      'enregistrez-le avec ' + guillemets('Fichier › Enregistrer sous') + ' au format ' + guillemets('Classeur Excel (.xlsx)') +
+      ', sans mot de passe, et choisissez ce nouveau fichier.',
+    'classeur': "Ce classeur Excel n'a pas pu être lu : il est peut-être abîmé. Ouvrez-le dans Excel, enregistrez-le de nouveau au format " +
+      guillemets('Classeur Excel (.xlsx)') + ', puis réessayez.',
+    'classeur-format': "Ce fichier n'est pas un classeur Excel au format .xlsx. Ouvrez-le dans votre tableur, enregistrez-le au format " +
+      guillemets('Classeur Excel (.xlsx)') + ', puis réessayez.',
+    'classeur-vide': 'Ce classeur ne contient aucune donnée dans ses feuilles visibles. Choisissez un autre fichier.',
+    'classeur-trop-gros': 'Ce classeur est trop volumineux pour être lu ici. Gardez seulement la feuille de la balance, puis réessayez.',
     'dossier': 'Vous avez déposé un dossier. Ouvrez-le, puis faites glisser le fichier .txt lui-même.',
     'trop-gros': 'Ce fichier est trop gros (plus de 50' + INSECABLE + 'Mo). Cet outil est prévu pour des fichiers plus petits.',
     'lecture': "Ce fichier n'a pas pu être lu. Réessayez, ou choisissez un autre fichier.",
@@ -84,6 +99,7 @@
     titreApercu: $('titre-apercu'),
     resume: $('resume-fichier'),
     separateur: $('choix-separateur'),
+    reglageSeparateur: $('reglage-separateur'),
     aideDefilement: $('aide-defilement'),
     cadreTableau: $('cadre-tableau'),
     tableau: $('tableau-apercu'),
@@ -100,7 +116,30 @@
     ouvrirExcel: $('ouvrir-excel'),
     ouvrirStandard: $('ouvrir-standard'),
     ouvrirTcd: $('ouvrir-tcd'),
+    ouvrirRevue: $('ouvrir-revue'),
     annonce: $('annonce'),
+    // Revue des comptes
+    sectionRevue: $('section-revue'),
+    panneauRevue: $('panneau-revue'),
+    erreurRevue: $('erreur-revue'),
+    revueCompte: $('revue-compte'),
+    revueIntitule: $('revue-intitule'),
+    revueDebit: $('revue-debit'),
+    revueCredit: $('revue-credit'),
+    revueSolde: $('revue-solde'),
+    revueDebutDebit: $('revue-debut-debit'),
+    revueDebutCredit: $('revue-debut-credit'),
+    revueMvtDebit: $('revue-mvt-debit'),
+    revueMvtCredit: $('revue-mvt-credit'),
+    resumeRegles: $('resume-regles'),
+    avertissementsRegles: $('avertissements-regles'),
+    boutonRegles: $('bouton-regles'),
+    champRegles: $('champ-regles'),
+    resumeRevue: $('resume-revue'),
+    cadreRevue: $('cadre-revue'),
+    tableauRevue: $('tableau-revue'),
+    suiteRevue: $('suite-revue'),
+    boutonTelechargerRevue: $('bouton-telecharger-revue'),
     // Tableau croisé dynamique
     sectionTcd: $('section-tcd'),
     panneauTcd: $('panneau-tcd'),
@@ -129,7 +168,7 @@
   var etat = {
     lecture: 0,          // numéro de la lecture en cours (une lecture annulée est ignorée)
     horsService: false,  // navigateur incompatible
-    outil: null,         // outil choisi sur la page d'accueil : 'csv' ou 'tcd'
+    outil: null,         // outil choisi sur la page d'accueil : 'csv', 'tcd' ou 'revue'
     nomFichier: '',
     nomCsv: '',
     texte: null,
@@ -145,8 +184,14 @@
     encodageDouteux: false,
     finAbimee: false,
     plusieursFichiers: false,
+    classeur: null,      // fichier lu dans un classeur Excel : { feuille, nbFeuilles }
     recalculEnAttente: null, // nouveau découpage du tableau pas encore fait
     tcd: null,           // tableau croisé : données préparées, réglages, filtre
+    revue: null,         // revue des comptes : balance lue et résultat (effacés avec la balance)
+    // Règles de revue chargées. Elles servent pour toutes les balances
+    // suivantes, et sont oubliées en changeant d'outil ou en quittant la page.
+    referentiel: null,
+    lectureRegles: 0,    // numéro de la lecture du fichier de règles en cours
     url: null,           // adresse temporaire du fichier généré (CSV ou Excel)
     minuterie: null,
     termineA: 0          // moment où l'écran « C'est fait » est apparu
@@ -219,9 +264,11 @@
     el.boutonChoisir.disabled = actif || etat.horsService;
     for (var i = 0; i < el.cartesOutils.length; i++) {
       var carte = el.cartesOutils[i];
-      carte.disabled = etat.horsService || (carte.getAttribute('data-outil') === 'tcd' && !T);
+      var outil = carte.getAttribute('data-outil');
+      carte.disabled = etat.horsService || (outil === 'tcd' && !T) || (outil === 'revue' && !R);
     }
-    el.boutonChoisir.textContent = actif ? 'Lecture du fichier…' : 'Choisir mon fichier .txt';
+    el.boutonChoisir.textContent = actif ? 'Lecture du fichier…'
+      : (etat.outil === 'revue' ? 'Choisir ma balance (.xlsx, .csv ou .txt)' : 'Choisir mon fichier .txt');
     el.zone.setAttribute('aria-busy', actif ? 'true' : 'false');
   }
 
@@ -277,6 +324,7 @@
     etat.encodageDouteux = false;
     etat.finAbimee = false;
     etat.plusieursFichiers = false;
+    etat.classeur = null;
     etat.recalculEnAttente = null;
     el.champFichier.value = '';
     el.resume.textContent = '';
@@ -293,6 +341,7 @@
     el.cadreTableau.removeAttribute('aria-describedby');
     el.cadreTableau.removeAttribute('aria-busy');
     viderTcd();
+    viderRevue();
     oublierDerniereRecherche();
   }
 
@@ -316,10 +365,14 @@
   /* ---- Choix de l'outil ------------------------------------------------ */
 
   function choisirOutil(outil) {
-    if (outil === 'tcd' && !T) return;
+    if ((outil === 'tcd' && !T) || (outil === 'revue' && !R)) return;
     reinitialiser(false);
+    oublierRegles();
     etat.outil = outil;
     el.nomOutil.textContent = NOMS_OUTILS[outil];
+    // Une balance est le plus souvent un classeur Excel ou un export .csv : la revue les accepte aussi.
+    el.champFichier.accept = outil === 'revue' ? TYPES_FICHIERS.balance : TYPES_FICHIERS.texte;
+    occupe(false);
     afficherEtape('choix');
     el.boutonChoisir.focus();
     annoncer('Outil choisi' + INSECABLE + ': ' + NOMS_OUTILS[outil] + '.');
@@ -328,6 +381,7 @@
   // Retour à la page d'accueil, sans rien garder du fichier.
   function changerOutil() {
     reinitialiser(false);
+    oublierRegles();
     etat.outil = null;
     el.nomOutil.textContent = '';
     afficherEtape('outil');
@@ -362,8 +416,9 @@
       setTimeout(function () {
         if (lecture !== etat.lecture) return;
         var resultat;
+        var sorte = etat.outil === 'revue' && K ? K.nature(octets) : null;
         try {
-          resultat = C.analyser(octets);
+          resultat = sorte === 'zip' ? K.lire(octets) : C.analyser(octets);
         } catch (e) {
           resultat = { ok: false, erreur: 'lecture' };
         }
@@ -371,11 +426,21 @@
         occupe(false);
         if (!resultat.ok) {
           oublierDerniereRecherche();
-          afficherErreur(resultat.erreur, true);
+          // Ancien format .xls ou classeur protégé : on explique comment l'enregistrer en .xlsx.
+          var ancien = etat.outil === 'revue' && (sorte === 'ancien' || resultat.erreur === 'classeur-ancien' ||
+            (resultat.erreur === 'binaire' && /\.xl(s|sx|sm|sb)$/i.test(fichier.name)));
+          afficherErreur(ancien ? 'excel' : resultat.erreur, true);
           return;
         }
+        if (sorte === 'zip') {
+          // Classeur : pas de texte à découper, pas d'encodage à reconnaître.
+          etat.classeur = { feuille: resultat.feuille, nbFeuilles: resultat.nbFeuilles };
+          resultat.texte = null;
+          resultat.separateur = null;
+          resultat.encodage = '';
+        }
         etat.nomFichier = fichier.name;
-        etat.nomCsv = C.nomFichierCsv(fichier.name);
+        etat.nomCsv = C.nomFichierCsv(etat.classeur ? fichier.name.replace(/\.xls[xm]$/i, '') : fichier.name);
         etat.texte = resultat.texte;
         etat.lignes = resultat.lignes;
         etat.colonnes = resultat.colonnes;
@@ -384,10 +449,10 @@
         etat.separateur = resultat.separateur;
         etat.encodage = resultat.encodage;
         etat.bom = resultat.bom;
-        etat.illisibles = resultat.caracteresIllisibles;
-        etat.encodagesMelanges = resultat.encodagesMelanges;
-        etat.encodageDouteux = resultat.encodageDouteux;
-        etat.finAbimee = resultat.finAbimee;
+        etat.illisibles = Boolean(resultat.caracteresIllisibles);
+        etat.encodagesMelanges = Boolean(resultat.encodagesMelanges);
+        etat.encodageDouteux = Boolean(resultat.encodageDouteux);
+        etat.finAbimee = Boolean(resultat.finAbimee);
         etat.plusieursFichiers = Boolean(plusieurs);
         afficherResultat(true);
         annoncer('Fichier lu' + INSECABLE + ': ' + pluriel(etat.lignes.length, 'ligne') + ', ' +
@@ -446,6 +511,10 @@
     if (etat.plusieursFichiers) {
       textes.push('Vous avez déposé plusieurs fichiers' + deuxPoints + 'seul ' + guillemets(etat.nomFichier) + ' est utilisé.');
     }
+    if (etat.classeur && etat.classeur.nbFeuilles > 1) {
+      textes.push('Ce classeur a ' + nombre(etat.classeur.nbFeuilles) + ' feuilles' + deuxPoints + 'seule la feuille ' +
+        guillemets(etat.classeur.feuille) + ' est lue (la première qui contient des données).');
+    }
     if (etat.encodageDouteux) {
       textes.push('Les accents de ce fichier ne sont peut-être pas bien reconnus (fichier créé par un ancien logiciel)' +
         deuxPoints + 'vérifiez-les dans le tableau.');
@@ -463,7 +532,8 @@
         'vérifiez sa dernière ligne une fois le fichier ouvert dans Excel.');
     }
     if (etat.colonnes > COLONNES_APERCU) {
-      textes.push('Seules les ' + COLONNES_APERCU + ' premières colonnes sont montrées ici. Le fichier CSV les contiendra toutes.');
+      textes.push('Seules les ' + COLONNES_APERCU + ' premières colonnes sont montrées ici. ' +
+        (etat.outil === 'revue' ? 'La revue tient compte de toutes.' : 'Le fichier CSV les contiendra toutes.'));
     }
     if (etat.lignes.length > C.LIMITES_EXCEL.lignes) {
       textes.push('Ce fichier a plus de ' + nombre(C.LIMITES_EXCEL.lignes) + ' lignes' + deuxPoints +
@@ -488,9 +558,13 @@
 
   function afficherResultat(premierAffichage) {
     var lignes = etat.lignes;
-    el.resume.textContent = 'Fichier ' + guillemets(etat.nomFichier) + INSECABLE + ': ' +
+    el.resume.textContent = 'Fichier ' + guillemets(etat.nomFichier) +
+      (etat.classeur ? ', feuille ' + guillemets(etat.classeur.feuille) : '') + INSECABLE + ': ' +
       pluriel(lignes.length, 'ligne') + ', ' + pluriel(etat.colonnes, 'colonne') + '.';
-    el.separateur.value = etat.separateur;
+    // Un classeur est déjà découpé en colonnes : ni séparateur ni encodage à régler.
+    el.reglageSeparateur.hidden = Boolean(etat.classeur);
+    el.details.hidden = Boolean(etat.classeur);
+    if (!etat.classeur) el.separateur.value = etat.separateur;
     remplirTableau(lignes.slice(0, LIGNES_APERCU), etat.colonnes);
 
     if (lignes.length > LIGNES_APERCU) {
@@ -503,7 +577,8 @@
     var reste = lignes.length - LIGNES_APERCU;
     el.suite.textContent = reste > 0
       ? '… et ' + pluriel(reste, 'autre ligne', 'autres lignes') + (reste > 1 ? ', qui seront' : ', qui sera') +
-        (etat.outil === 'tcd' ? ' aussi prises en compte dans le tableau croisé.' : ' aussi dans le fichier CSV.')
+        (etat.outil === 'tcd' ? ' aussi prises en compte dans le tableau croisé.'
+          : (etat.outil === 'revue' ? ' aussi prises en compte dans la revue.' : ' aussi dans le fichier CSV.'))
       : '';
     el.suite.hidden = reste <= 0;
 
@@ -513,8 +588,11 @@
 
     el.sectionCsv.hidden = etat.outil !== 'csv';
     el.sectionTcd.hidden = etat.outil !== 'tcd';
+    el.sectionRevue.hidden = etat.outil !== 'revue';
     // Outil « tableau croisé » : la proposition automatique est faite tout de suite.
     if (premierAffichage && etat.outil === 'tcd') preparerTcd();
+    // Outil « revue des comptes » : les colonnes de la balance sont reconnues tout de suite.
+    if (premierAffichage && etat.outil === 'revue') preparerRevue();
     afficherEtape('resultat');
     mettreAJourAideDefilement();
     if (premierAffichage) {
@@ -552,6 +630,8 @@
       afficherResultat(false);
       // Les colonnes ont changé : le tableau croisé repart d'une nouvelle proposition.
       if (etat.tcd) preparerTcd();
+      // De même, les colonnes de la balance sont reconnues de nouveau.
+      if (etat.revue) preparerRevue();
       annoncer('Tableau mis à jour' + INSECABLE + ': ' + pluriel(etat.colonnes, 'colonne') + '.');
     };
     etat.recalculEnAttente = appliquer;
@@ -583,7 +663,7 @@
   }
 
   // Fait télécharger le fichier créé (CSV ou Excel), puis efface les données
-  // de la page et affiche l'écran « C'est fait ». sorte : excel, standard ou tcd.
+  // de la page et affiche l'écran « C'est fait ». sorte : excel, standard, tcd ou revue.
   function enregistrer(fichier, nom, sorte) {
     libererFichierGenere();
     etat.url = URL.createObjectURL(fichier);
@@ -605,6 +685,7 @@
     el.ouvrirExcel.hidden = sorte !== 'excel';
     el.ouvrirStandard.hidden = sorte !== 'standard';
     el.ouvrirTcd.hidden = sorte !== 'tcd';
+    el.ouvrirRevue.hidden = sorte !== 'revue';
     afficherEtape('termine');
     etat.termineA = Date.now();
     el.titreTermine.focus();
@@ -977,6 +1058,366 @@
     el.tcdToutDecocher.addEventListener('click', function () { cocherTout(false); });
   }
 
+  /* ---- Revue des comptes ----------------------------------------------- */
+
+  var MAX_COLONNES_REVUE = 200;
+  var MAX_AVERTISSEMENTS_REGLES = 20;
+
+  // Référentiel intégré au site (js/regles-revue.js), s'il contient des règles.
+  var referentielIntegre = null;
+
+  function lireReferentielIntegre() {
+    var integre = window.ReglesRevue;
+    if (!integre || !integre.lignes || !integre.lignes.length) return;
+    var lu = R.lireReferentiel(integre.lignes);
+    if (lu.ok && lu.regles.length) {
+      referentielIntegre = {
+        nom: integre.nom || 'référentiel intégré',
+        regles: lu.regles,
+        avertissements: lu.avertissements,
+        documents: lu.documents,
+        integre: true
+      };
+    }
+  }
+
+  // Oublie les règles chargées depuis un fichier (il ne reste que le
+  // référentiel intégré au site, s'il y en a un).
+  function oublierRegles() {
+    etat.lectureRegles++;
+    etat.referentiel = referentielIntegre;
+    if (!el.panneauRevue) return;
+    el.champRegles.value = '';
+    el.resumeRegles.textContent = '';
+    el.avertissementsRegles.textContent = '';
+    el.avertissementsRegles.hidden = true;
+  }
+
+  function listesRevue() {
+    return [el.revueCompte, el.revueIntitule, el.revueDebit, el.revueCredit, el.revueSolde,
+      el.revueDebutDebit, el.revueDebutCredit, el.revueMvtDebit, el.revueMvtCredit];
+  }
+
+  // Oublie la balance en cours et le résultat de sa revue. Les règles, elles,
+  // restent chargées pour la balance suivante.
+  function viderRevue() {
+    etat.revue = null;
+    if (!el.panneauRevue) return;
+    var listes = listesRevue();
+    for (var i = 0; i < listes.length; i++) listes[i].textContent = '';
+    el.tableauRevue.tBodies[0].textContent = '';
+    el.cadreRevue.hidden = true;
+    el.resumeRevue.textContent = '';
+    el.suiteRevue.textContent = '';
+    el.suiteRevue.hidden = true;
+    masquerErreurRevue();
+  }
+
+  function montrerErreurRevue(message) {
+    el.erreurRevue.textContent = message;
+    el.erreurRevue.hidden = false;
+    if (el.erreurRevue.scrollIntoView) el.erreurRevue.scrollIntoView({ block: 'center' });
+  }
+
+  function masquerErreurRevue() {
+    el.erreurRevue.hidden = true;
+    el.erreurRevue.textContent = '';
+  }
+
+  // Liste des colonnes de la balance : leur lettre, puis leur titre s'il y en a un.
+  function remplirListeColonnes(liste, entetes, texteAucun, choix) {
+    liste.textContent = '';
+    ajouterOption(liste, SANS_CHAMP, texteAucun);
+    var nb = Math.min(entetes.length, MAX_COLONNES_REVUE);
+    for (var j = 0; j < nb; j++) {
+      var titre = entetes[j] ? raccourcir(entetes[j]).slice(0, 60) : '';
+      ajouterOption(liste, String(j), 'Colonne ' + lettreColonne(j) + (titre ? ' – ' + titre : ''));
+    }
+    liste.value = choix >= 0 && choix < nb ? String(choix) : SANS_CHAMP;
+  }
+
+  // Reconnaît les colonnes de la balance, puis lance la revue.
+  function preparerRevue() {
+    var colonnes = R.detecterColonnes(etat.lignes);
+    etat.revue = { balance: null, resultat: null };
+    remplirListeColonnes(el.revueCompte, colonnes.entetes, '(à choisir)', colonnes.compte);
+    remplirListeColonnes(el.revueIntitule, colonnes.entetes, '(aucune)', colonnes.intitule);
+    remplirListeColonnes(el.revueDebit, colonnes.entetes, '(aucune)', colonnes.debit);
+    remplirListeColonnes(el.revueCredit, colonnes.entetes, '(aucune)', colonnes.credit);
+    remplirListeColonnes(el.revueSolde, colonnes.entetes, '(non)', colonnes.solde);
+    remplirListeColonnes(el.revueDebutDebit, colonnes.entetes, '(aucune)', colonnes.debutDebit);
+    remplirListeColonnes(el.revueDebutCredit, colonnes.entetes, '(aucune)', colonnes.debutCredit);
+    remplirListeColonnes(el.revueMvtDebit, colonnes.entetes, '(aucune)', colonnes.mvtDebit);
+    remplirListeColonnes(el.revueMvtCredit, colonnes.entetes, '(aucune)', colonnes.mvtCredit);
+    afficherRegles();
+    calculerRevue();
+  }
+
+  // Le solde se lit soit dans deux colonnes (débit et crédit), soit dans une seule.
+  function changerColonneRevue(e) {
+    if (!etat.revue) return;
+    var liste = e.target;
+    if (liste.value !== SANS_CHAMP) {
+      if (liste === el.revueSolde) {
+        el.revueDebit.value = SANS_CHAMP;
+        el.revueCredit.value = SANS_CHAMP;
+      } else if (liste === el.revueDebit || liste === el.revueCredit) {
+        el.revueSolde.value = SANS_CHAMP;
+      }
+    }
+    calculerRevue();
+  }
+
+  function calculerRevue() {
+    if (!etat.revue) return;
+    masquerErreurRevue();
+    var balance = R.lireBalance(etat.lignes, {
+      compte: Number(el.revueCompte.value),
+      intitule: Number(el.revueIntitule.value),
+      debit: Number(el.revueDebit.value),
+      credit: Number(el.revueCredit.value),
+      solde: Number(el.revueSolde.value),
+      debutDebit: Number(el.revueDebutDebit.value),
+      debutCredit: Number(el.revueDebutCredit.value),
+      mvtDebit: Number(el.revueMvtDebit.value),
+      mvtCredit: Number(el.revueMvtCredit.value)
+    });
+    etat.revue.balance = balance;
+    etat.revue.resultat = etat.referentiel ? R.appliquer(balance, etat.referentiel.regles) : null;
+    afficherRevue();
+  }
+
+  function texteAvertissementRegle(a) {
+    var debut = 'Ligne ' + nombre(a.ligne) + ' du fichier de règles ignorée' + INSECABLE + ': ';
+    var valeur = a.valeur ? ' (' + guillemets(raccourcir(a.valeur).slice(0, 80)) + ')' : '';
+    if (a.motif === 'comptes') return debut + (a.valeur ? 'comptes illisibles' + valeur : 'aucun compte indiqué') + '.';
+    if (a.motif === 'sauf') return debut + 'colonne ' + guillemets('Sauf') + ' illisible' + valeur + '.';
+    if (a.motif === 'seuil') return debut + 'le contrôle ' + guillemets('Maximum') + ' demande un seuil lisible' + valeur + '.';
+    return debut + (a.valeur ? 'contrôle non reconnu' + valeur : 'aucun contrôle indiqué') +
+      '. Contrôles possibles' + INSECABLE + ': Solde débiteur, Solde créditeur, Solde nul, Maximum, Sans mouvement, ' +
+      'Ouverture débitrice non apurée, Ouverture créditrice non apurée, Équilibre, Manuel.';
+  }
+
+  function afficherRegles() {
+    var ref = etat.referentiel;
+    var deuxPoints = INSECABLE + ': ';
+    el.avertissementsRegles.textContent = '';
+    el.avertissementsRegles.hidden = true;
+    if (!ref) {
+      el.resumeRegles.textContent = 'Aucune règle chargée. Chargez le fichier de règles tiré de vos documents' + deuxPoints +
+        'sans lui, aucune revue n’est faite.';
+      el.boutonRegles.textContent = 'Charger le fichier de règles';
+      return;
+    }
+    var sources = '';
+    if (ref.documents.length) {
+      var montres = guillemetsTous(ref.documents.slice(0, 5));
+      if (ref.documents.length > 5) montres.push(pluriel(ref.documents.length - 5, 'autre'));
+      sources = ' ' + (ref.documents.length > 1 ? 'Documents sources' : 'Document source') + deuxPoints + texteListe(montres) + '.';
+    }
+    var manuelles = 0;
+    for (var m = 0; m < ref.regles.length; m++) {
+      if (ref.regles[m].controle === 'manuel') manuelles++;
+    }
+    el.resumeRegles.textContent = (ref.integre ? 'Règles intégrées à l’outil' + deuxPoints + guillemets(ref.nom) + '. '
+      : 'Règles chargées depuis ' + guillemets(ref.nom) + '. ') +
+      pluriel(ref.regles.length - manuelles, 'contrôle appliqué', 'contrôles appliqués') + ' par l’outil' +
+      (manuelles ? ', ' + pluriel(manuelles, 'contrôle laissé', 'contrôles laissés') + ' au réviseur (liste dans le fichier Excel)' : '') + '.' +
+      sources + (ref.integre ? '' : ' Elles serviront aussi pour vos prochaines balances, tant que vous ne changez pas d’outil et ne quittez pas la page.');
+    el.boutonRegles.textContent = ref.integre ? 'Utiliser mon propre fichier de règles' : 'Charger un autre fichier de règles';
+    var nb = Math.min(ref.avertissements.length, MAX_AVERTISSEMENTS_REGLES);
+    for (var i = 0; i < nb; i++) {
+      var li = document.createElement('li');
+      li.textContent = texteAvertissementRegle(ref.avertissements[i]);
+      el.avertissementsRegles.appendChild(li);
+    }
+    if (ref.avertissements.length > nb) {
+      var reste = document.createElement('li');
+      reste.textContent = '… et ' + pluriel(ref.avertissements.length - nb, 'autre ligne ignorée', 'autres lignes ignorées') + '.';
+      el.avertissementsRegles.appendChild(reste);
+    }
+    el.avertissementsRegles.hidden = ref.avertissements.length === 0;
+  }
+
+  function texteSolde(solde) {
+    var s = R.sens(solde);
+    if (s === 'nul') return '0,00';
+    return T.formaterValeur(Math.abs(solde), 'decimal') + INSECABLE + (s === 'débiteur' ? 'D' : 'C');
+  }
+
+  function afficherRevue() {
+    var balance = etat.revue.balance;
+    var resultat = etat.revue.resultat;
+    var deuxPoints = INSECABLE + ': ';
+    var corps = el.tableauRevue.tBodies[0];
+    corps.textContent = '';
+    el.cadreRevue.hidden = true;
+    el.suiteRevue.textContent = '';
+    el.suiteRevue.hidden = true;
+    if (!balance.complet) {
+      el.resumeRevue.textContent = 'Indiquez ci-dessus la colonne des numéros de compte et la ou les colonnes du solde.';
+      return;
+    }
+    if (!balance.comptes.length) {
+      el.resumeRevue.textContent = 'Aucun compte reconnu dans cette balance. Vérifiez la colonne ' + guillemets('Numéro de compte') +
+        ' ci-dessus et, plus haut, le découpage du tableau.';
+      return;
+    }
+    var notes = '';
+    if (balance.illisibles) notes += ' Comptes non revus (montant illisible)' + deuxPoints + nombre(balance.illisibles) + '.';
+    if (balance.ignorees) {
+      notes += ' Lignes ignorées (titres, totaux, lignes sans numéro de compte)' + deuxPoints + nombre(balance.ignorees) + '.';
+    }
+    if (!resultat) {
+      el.resumeRevue.textContent = pluriel(balance.comptes.length, 'compte lu', 'comptes lus') +
+        ' dans la balance. Chargez le fichier de règles pour lancer la revue.' + notes;
+      return;
+    }
+    var n = resultat.compteurs;
+    el.resumeRevue.textContent = pluriel(n.comptes - n.illisibles, 'compte revu', 'comptes revus') + deuxPoints +
+      (n.anomalies ? pluriel(n.anomalies, 'anomalie signalée', 'anomalies signalées') +
+        (n.avecAnomalie ? ' sur ' + pluriel(n.avecAnomalie, 'compte') : '') +
+        (n.globales ? ' (dont ' + nombre(n.globales) + ' sur l’ensemble de la balance)' : '')
+        : 'aucune anomalie signalée') +
+      '. Comptes sans anomalie signalée' + deuxPoints + nombre(n.sansAnomalie) +
+      '. Comptes auxquels aucune règle ne s’applique' + deuxPoints + nombre(n.horsRegles) + '.' +
+      (n.inapplicables ? ' ' + pluriel(n.inapplicables, 'règle non applicable', 'règles non applicables') +
+        ' à cette balance (colonnes de soldes d’ouverture ou de mouvements absentes, ou balance auxiliaire).' : '') + notes;
+
+    var nb = Math.min(resultat.anomalies.length, LIGNES_APERCU_REVUE);
+    for (var i = 0; i < nb; i++) {
+      var a = resultat.anomalies[i];
+      var tr = document.createElement('tr');
+      var th = document.createElement('th');
+      th.scope = 'row';
+      th.textContent = a.compte.numero;
+      tr.appendChild(th);
+      celluleTcd(tr, raccourcir(a.compte.intitule), '');
+      celluleTcd(tr, a.compte.global ? 'Écart' + deuxPoints + texteSolde(a.compte.solde) : texteSolde(a.compte.solde), 'nombre');
+      celluleTcd(tr, a.constat, 'constat');
+      celluleTcd(tr, raccourcir(a.regle.ref), '');
+      celluleTcd(tr, raccourcir(a.regle.document + (a.regle.document && a.regle.emplacement ? ', ' : '') + a.regle.emplacement), '');
+      corps.appendChild(tr);
+    }
+    el.cadreRevue.hidden = nb === 0;
+    var reste = resultat.anomalies.length - nb;
+    el.suiteRevue.textContent = reste > 0
+      ? '… et ' + pluriel(reste, 'autre anomalie', 'autres anomalies') + ' dans le fichier Excel.'
+      : '';
+    el.suiteRevue.hidden = reste <= 0;
+  }
+
+  // Lit le fichier de règles choisi. Comme la balance, il reste dans la
+  // mémoire du navigateur : rien n'est envoyé ni enregistré.
+  function chargerRegles(fichier) {
+    if (!fichier) return;
+    masquerErreurRevue();
+    var illisible = "Ce fichier de règles n'a pas pu être lu. Ce doit être un tableau enregistré en .xlsx, en .csv ou en .txt.";
+    if (fichier.size === 0 || fichier.size > TAILLE_MAX) {
+      montrerErreurRevue(illisible);
+      return;
+    }
+    var lecture = ++etat.lectureRegles;
+    var lecteur = new FileReader();
+    lecteur.onload = function () {
+      if (lecture !== etat.lectureRegles) return;
+      var resultat;
+      try {
+        var octets = new Uint8Array(lecteur.result);
+        resultat = K && K.nature(octets) === 'zip' ? K.lire(octets) : C.analyser(octets);
+        octets = null;
+      } catch (e) {
+        resultat = { ok: false };
+      }
+      var lu = resultat.ok ? R.lireReferentiel(resultat.lignes) : null;
+      resultat = null;
+      oublierDerniereRecherche();
+      if (!lu) {
+        montrerErreurRevue(illisible);
+        return;
+      }
+      if (!lu.ok) {
+        montrerErreurRevue("Ce fichier de règles n'a pas les colonnes attendues" + INSECABLE + ': sa première ligne doit contenir au moins ' +
+          'les titres ' + guillemets('Comptes') + ' et ' + guillemets('Contrôle') + '. Voir ' +
+          guillemets('Comment préparer le fichier de règles') + ', ci-dessous.');
+        return;
+      }
+      if (!lu.regles.length) {
+        montrerErreurRevue('Aucune règle utilisable dans ce fichier.' +
+          (lu.avertissements.length ? ' ' + texteAvertissementRegle(lu.avertissements[0]) : ''));
+        return;
+      }
+      etat.referentiel = { nom: fichier.name, regles: lu.regles, avertissements: lu.avertissements, documents: lu.documents, integre: false };
+      afficherRegles();
+      calculerRevue();
+      annoncer(pluriel(lu.regles.length, 'règle chargée', 'règles chargées') + '.');
+    };
+    lecteur.onerror = function () {
+      if (lecture !== etat.lectureRegles) return;
+      montrerErreurRevue(illisible);
+    };
+    lecteur.readAsArrayBuffer(fichier);
+    el.champRegles.value = '';
+  }
+
+  function dateDuJour() {
+    var d = new Date();
+    var deux = function (n) { return (n < 10 ? '0' : '') + n; };
+    return deux(d.getDate()) + '/' + deux(d.getMonth() + 1) + '/' + d.getFullYear();
+  }
+
+  function telechargerRevue() {
+    if (etat.recalculEnAttente) etat.recalculEnAttente(); // un changement de séparateur pas encore appliqué
+    if (!etat.revue) return;
+    calculerRevue();
+    var balance = etat.revue.balance;
+    if (!etat.referentiel || !etat.revue.resultat) {
+      montrerErreurRevue("Chargez d'abord le fichier de règles" + INSECABLE + ': sans règles, aucune revue ne peut être faite.');
+      return;
+    }
+    if (!balance.complet || !balance.comptes.length) {
+      montrerErreurRevue('Aucun compte reconnu dans cette balance' + INSECABLE + ': vérifiez les colonnes choisies, puis réessayez.');
+      return;
+    }
+    var morceaux;
+    try {
+      morceaux = R.genererXlsx(etat.revue.resultat, etat.referentiel.regles, {
+        balance: etat.nomFichier + (etat.classeur ? ' (feuille ' + guillemets(etat.classeur.feuille) + ')' : ''),
+        date: dateDuJour(),
+        referentiel: etat.referentiel.nom,
+        ignorees: balance.ignorees,
+        totaux: balance.totaux,
+        ouverture: balance.ouverture,
+        mouvements: balance.mouvements
+      });
+    } catch (e) {
+      montrerErreurRevue("Le fichier Excel n'a pas pu être créé (la balance est peut-être trop grosse pour ce navigateur).");
+      return;
+    }
+    var fichier = new Blob(morceaux, { type: TYPE_XLSX });
+    morceaux = null;
+    enregistrer(fichier, etat.nomCsv.replace(/\.csv$/i, '') + ' - revue des comptes.xlsx', 'revue');
+  }
+
+  function activerRevue() {
+    if (!R || !el.panneauRevue) {
+      if (el.sectionRevue) el.sectionRevue.hidden = true;
+      return;
+    }
+    lireReferentielIntegre();
+    etat.referentiel = referentielIntegre;
+    el.boutonTelechargerRevue.addEventListener('click', clicSimple(telechargerRevue));
+    el.boutonRegles.addEventListener('click', clicSimple(function () {
+      el.champRegles.click();
+    }));
+    el.champRegles.addEventListener('change', function () {
+      var fichiers = el.champRegles.files;
+      if (fichiers && fichiers.length > 0) chargerRegles(fichiers[0]);
+    });
+    var listes = listesRevue();
+    for (var i = 0; i < listes.length; i++) listes[i].addEventListener('change', changerColonneRevue);
+  }
+
   /* ---- Glisser-déposer ------------------------------------------------- */
 
   var survols = 0;
@@ -1111,12 +1552,14 @@
     }
 
     activerTcd();
+    activerRevue();
     activerGlisserDeposer();
     window.addEventListener('resize', mettreAJourAideDefilement);
 
     // En quittant la page, on ne laisse rien derrière soi.
     window.addEventListener('pagehide', function () {
       reinitialiser(false);
+      oublierRegles();
     });
 
     // Tout est prêt : le bouton, désactivé dans la page tant que l'outil n'a

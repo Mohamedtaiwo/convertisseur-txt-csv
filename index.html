@@ -5,18 +5,21 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Fichier texte (.txt) en CSV ou en tableau croisé dynamique</title>
-  <meta name="description" content="Transformez un fichier texte (.txt) en fichier .csv pour Excel, ou en tableau croisé dynamique Excel. Gratuit et simple : votre fichier reste sur votre ordinateur.">
+  <title>Fichier texte (.txt) en CSV, en tableau croisé dynamique, ou revue des comptes d'une balance</title>
+  <meta name="description" content="Transformez un fichier texte (.txt) en fichier .csv pour Excel ou en tableau croisé dynamique Excel, ou passez en revue les comptes d'une balance (Excel, .csv ou .txt). Gratuit et simple : votre fichier reste sur votre ordinateur.">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
   <script src="js/conversion.js" defer></script>
   <script src="js/tcd.js" defer></script>
+  <script src="js/classeur.js" defer></script>
+  <script src="js/regles-revue.js" defer></script>
+  <script src="js/revue.js" defer></script>
   <script src="js/app.js" defer></script>
 </head>
 <body>
   <main class="page">
     <h1>Transformer un fichier texte en fichier Excel</h1>
-    <p class="intro">Deux outils gratuits pour vos fichiers <strong>.txt</strong>&nbsp;: choisissez celui qui vous convient.</p>
+    <p class="intro">Trois outils gratuits pour vos fichiers <strong>.txt</strong> et vos balances comptables&nbsp;: choisissez celui qui vous convient.</p>
 
     <p class="confidentialite">
       <strong>Votre fichier reste sur votre ordinateur. Rien n'est envoyé ni conservé.</strong>
@@ -44,6 +47,12 @@
           <svg class="icone-outil" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><rect x="6" y="8" width="36" height="32" rx="3" fill="none" stroke="currentColor" stroke-width="3"/><path d="M6 18h36M18 8v32" stroke="currentColor" stroke-width="3"/><path d="M24 36V28M30 36V23M36 36V26" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
           <span class="titre-carte">TXT en tableau croisé dynamique</span>
           <span class="detail-carte">Transformer un fichier texte en <strong>tableau croisé dynamique</strong> Excel (.xlsx)&nbsp;: totaux, moyennes, pourcentages, filtres, dates regroupées.</span>
+          <span class="action-carte" aria-hidden="true">Choisir cet outil</span>
+        </button>
+        <button type="button" class="carte-outil" data-outil="revue" disabled>
+          <svg class="icone-outil" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><rect x="8" y="5" width="32" height="38" rx="3" fill="none" stroke="currentColor" stroke-width="3"/><path d="M14 16l3 3 5-6M14 29l3 3 5-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M27 17h8M27 30h8" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+          <span class="titre-carte">Revue des comptes</span>
+          <span class="detail-carte">Passer en revue les comptes d'une <strong>balance</strong> (Excel, .csv ou .txt) avec les règles de revue, et faire ressortir les anomalies dans un fichier Excel (.xlsx).</span>
           <span class="action-carte" aria-hidden="true">Choisir cet outil</span>
         </button>
       </div>
@@ -79,7 +88,7 @@
         <p id="suite-apercu" class="suite" hidden></p>
         <ul id="avertissements" class="avertissements" translate="no" hidden></ul>
 
-        <div class="reglage">
+        <div id="reglage-separateur" class="reglage">
           <label for="choix-separateur" class="etiquette">Dans votre fichier, les colonnes sont séparées par&nbsp;:</label>
           <select id="choix-separateur" autocomplete="off" aria-describedby="aide-separateur">
             <option value="tabulation">des tabulations</option>
@@ -218,6 +227,115 @@
           </div>
         </div>
       </section>
+
+      <section id="section-revue" class="etape" aria-labelledby="titre-revue">
+        <h2 id="titre-revue">3. Lancez la revue des comptes</h2>
+        <p>Chaque compte de la balance est comparé aux règles de revue. Vous obtenez un fichier Excel (.xlsx)&nbsp;: les comptes revus, les anomalies signalées et, pour chacune, la règle concernée et le document d'où elle vient.</p>
+        <p><strong>L'outil signale, il ne corrige rien</strong>&nbsp;: chaque anomalie reste à analyser et à justifier par vous. Il n'ajoute aucun contrôle de lui-même&nbsp;: seules les règles tirées des documents sont appliquées, et les contrôles qui demandent un jugement ou d'autres pièces que la balance vous sont listés à part.</p>
+
+        <div id="panneau-revue" class="panneau-tcd">
+          <p id="erreur-revue" class="message message-erreur" role="alert" tabindex="-1" hidden></p>
+
+          <h3 class="sous-titre">Colonnes de la balance</h3>
+          <div class="grille-tcd" translate="no">
+            <div class="reglage-tcd">
+              <label for="revue-compte" class="etiquette">Numéro de compte</label>
+              <select id="revue-compte" autocomplete="off"></select>
+            </div>
+            <div class="reglage-tcd">
+              <label for="revue-intitule" class="etiquette">Intitulé du compte</label>
+              <select id="revue-intitule" autocomplete="off"></select>
+            </div>
+            <div class="reglage-tcd">
+              <label for="revue-debit" class="etiquette">Solde de clôture débiteur (ou total des débits)</label>
+              <select id="revue-debit" autocomplete="off"></select>
+            </div>
+            <div class="reglage-tcd">
+              <label for="revue-credit" class="etiquette">Solde de clôture créditeur (ou total des crédits)</label>
+              <select id="revue-credit" autocomplete="off"></select>
+            </div>
+            <div class="reglage-tcd">
+              <label for="revue-solde" class="etiquette">Ou bien&nbsp;: solde de clôture dans une seule colonne</label>
+              <select id="revue-solde" autocomplete="off" aria-describedby="aide-revue-solde"></select>
+              <p id="aide-revue-solde" class="aide">Un montant positif est débiteur, un montant négatif (ou suivi de «&nbsp;C&nbsp;») est créditeur.</p>
+            </div>
+            <div class="reglage-tcd">
+              <label for="revue-debut-debit" class="etiquette">Solde d'ouverture débiteur</label>
+              <select id="revue-debut-debit" autocomplete="off"></select>
+            </div>
+            <div class="reglage-tcd">
+              <label for="revue-debut-credit" class="etiquette">Solde d'ouverture créditeur</label>
+              <select id="revue-debut-credit" autocomplete="off"></select>
+            </div>
+            <div class="reglage-tcd">
+              <label for="revue-mvt-debit" class="etiquette">Mouvements au débit</label>
+              <select id="revue-mvt-debit" autocomplete="off"></select>
+            </div>
+            <div class="reglage-tcd">
+              <label for="revue-mvt-credit" class="etiquette">Mouvements au crédit</label>
+              <select id="revue-mvt-credit" autocomplete="off"></select>
+            </div>
+          </div>
+          <p class="aide">Réglé automatiquement. Changez ces choix seulement si une colonne est mal reconnue. Les soldes d'ouverture et les mouvements sont facultatifs&nbsp;: sans eux, les règles qui en ont besoin (comptes sans mouvement, soldes d'ouverture non apurés) ne sont pas appliquées.</p>
+
+          <h3 class="sous-titre">Règles de revue</h3>
+          <p id="resume-regles" class="resume-tcd" translate="no"></p>
+          <ul id="avertissements-regles" class="avertissements" translate="no" hidden></ul>
+          <div class="actions">
+            <button type="button" id="bouton-regles" class="bouton bouton-secondaire">Charger le fichier de règles</button>
+          </div>
+          <input type="file" id="champ-regles" class="cache-visuel" accept=".xlsx,.txt,.csv,text/plain,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" tabindex="-1" aria-hidden="true">
+          <details class="details details-regles">
+            <summary>Comment préparer le fichier de règles</summary>
+            <p>Le fichier de règles est un tableau enregistré en <strong>.xlsx</strong>, <strong>.csv</strong> ou <strong>.txt</strong>, avec une ligne par règle et, en première ligne, les titres des colonnes ci-dessous. Chaque règle est recopiée d'un de vos documents. Ce fichier reste sur votre ordinateur, comme la balance.</p>
+            <dl>
+              <dt>Comptes</dt>
+              <dd>Obligatoire. Le début des numéros de compte visés&nbsp;: «&nbsp;401&nbsp;», «&nbsp;47, 58&nbsp;», «&nbsp;60 à 62&nbsp;» ou «&nbsp;Tous&nbsp;».</dd>
+              <dt>Contrôle</dt>
+              <dd>Obligatoire. «&nbsp;Solde débiteur&nbsp;», «&nbsp;Solde créditeur&nbsp;», «&nbsp;Solde nul&nbsp;», «&nbsp;Maximum&nbsp;», «&nbsp;Sans mouvement&nbsp;», «&nbsp;Ouverture débitrice non apurée&nbsp;», «&nbsp;Ouverture créditrice non apurée&nbsp;», «&nbsp;Équilibre&nbsp;» (de la balance), ou «&nbsp;Manuel&nbsp;» pour un contrôle que le réviseur fait lui-même&nbsp;: l'outil le liste sans l'appliquer.</dd>
+              <dt>Seuil</dt>
+              <dd>Le montant à ne pas dépasser, pour le contrôle «&nbsp;Maximum&nbsp;».</dd>
+              <dt>Sauf</dt>
+              <dd>Les comptes à ne pas contrôler parmi ceux visés&nbsp;: «&nbsp;409&nbsp;».</dd>
+              <dt>Règle</dt>
+              <dd>Le numéro ou le code de la règle.</dd>
+              <dt>Libellé</dt>
+              <dd>Le texte de la règle, tel qu'il figure dans le document.</dd>
+              <dt>Précision</dt>
+              <dd>Comment la règle est appliquée, ou pourquoi elle est laissée au réviseur.</dd>
+              <dt>Document</dt>
+              <dd>Le nom du document d'où vient la règle.</dd>
+              <dt>Référence</dt>
+              <dd>L'endroit où la trouver dans ce document&nbsp;: page, article, paragraphe.</dd>
+            </dl>
+          </details>
+
+          <h3 class="sous-titre">Résultat de la revue</h3>
+          <p id="resume-revue" class="resume-tcd" tabindex="-1" translate="no"></p>
+          <div id="cadre-revue" class="tableau-cadre" role="region" aria-labelledby="legende-revue" tabindex="0" hidden>
+            <table id="tableau-revue" class="tableau-tcd tableau-revue">
+              <caption id="legende-revue">Aperçu des anomalies signalées</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Compte</th>
+                  <th scope="col">Intitulé</th>
+                  <th scope="col">Solde</th>
+                  <th scope="col">Anomalie signalée</th>
+                  <th scope="col">Règle</th>
+                  <th scope="col">Document source</th>
+                </tr>
+              </thead>
+              <tbody translate="no"></tbody>
+            </table>
+          </div>
+          <p id="suite-revue" class="suite" hidden></p>
+
+          <div class="actions">
+            <button type="button" id="bouton-telecharger-revue" class="bouton bouton-principal bouton-grand">Télécharger la revue (Excel)</button>
+            <button type="button" class="bouton bouton-secondaire" data-action="recommencer">Recommencer</button>
+          </div>
+        </div>
+      </section>
     </div>
 
     <section id="etape-termine" class="etape message message-succes" aria-labelledby="titre-termine" hidden>
@@ -225,6 +343,7 @@
       <p>Le fichier <strong id="nom-telecharge" translate="no"></strong> a été téléchargé.</p>
       <p id="ouvrir-excel">Pour l'ouvrir avec Excel, cliquez dessus dans la liste des téléchargements de votre navigateur, ou double-cliquez dessus dans le dossier <strong>Téléchargements</strong>.</p>
       <p id="ouvrir-tcd" hidden>Ouvrez-le avec Excel&nbsp;: le tableau croisé est sur la première feuille, vos données sur la feuille «&nbsp;Données&nbsp;». Si Excel affiche un bandeau «&nbsp;Mode protégé&nbsp;», cliquez sur «&nbsp;Activer la modification&nbsp;»&nbsp;: le tableau croisé se remplit.</p>
+      <p id="ouvrir-revue" hidden>Ouvrez-le avec Excel&nbsp;: la feuille «&nbsp;Synthèse&nbsp;» résume la revue, la feuille «&nbsp;Anomalies&nbsp;» liste chaque anomalie avec sa règle et son document source, la feuille «&nbsp;Comptes revus&nbsp;» reprend tous les comptes, la feuille «&nbsp;Règles&nbsp;» les règles appliquées, et la feuille «&nbsp;Contrôles manuels&nbsp;» les points des documents qui restent à contrôler par vous. Chaque anomalie reste à analyser et à justifier. Les règles restent chargées pour la balance suivante&nbsp;; la balance, elle, a été effacée.</p>
       <p id="ouvrir-standard" hidden>Il est au format CSV standard, prévu pour d'autres logiciels qu'Excel. Pour Excel, cliquez sur «&nbsp;Recommencer&nbsp;» et gardez le choix «&nbsp;Excel (recommandé)&nbsp;».</p>
       <p class="aide">Si vous aviez déjà transformé ce fichier, le nouveau porte un numéro, par exemple «&nbsp;<span id="nom-numerote" translate="no"></span>&nbsp;». Sur téléphone ou tablette, cherchez-le dans l'application Fichiers.</p>
       <p>Par sécurité, les données ont été effacées de cette page.</p>

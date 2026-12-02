@@ -1389,6 +1389,25 @@
     elementsDistincts: elementsDistincts,
     formaterValeur: formaterValeur,
     cle: cle,
-    genererXlsx: genererXlsx
+    genererXlsx: genererXlsx,
+    // Briques de fabrication d'un fichier .xlsx, réutilisées par revue.js.
+    outils: {
+      DEBUT_XML: DEBUT_XML,
+      NS_PRINCIPAL: NS_PRINCIPAL,
+      NS_RELATIONS: NS_RELATIONS,
+      NS_TYPES: NS_TYPES,
+      TYPE_TABLEUR: TYPE_TABLEUR,
+      MAX_LONGUEUR_CELLULE: MAX_LONGUEUR_CELLULE,
+      LIGNE_TOTAL: LIGNE_TOTAL,
+      lettre: lettre,
+      cellule: cellule,
+      couper: couper,
+      texteXml: texteXml,
+      attributXml: attributXml,
+      encoder: encoder,
+      Ecrivain: Ecrivain,
+      relations: relations,
+      zipper: zipper
+    }
   };
 }));

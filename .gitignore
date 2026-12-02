@@ -1,2 +1,7 @@
 .vercel
 .env*
+
+# Fichiers de travail (balances et documents de clients) : ne jamais les publier
+/*.xls
+/*.xlsx
+/*.docx
