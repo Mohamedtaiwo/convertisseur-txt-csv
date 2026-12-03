@@ -184,7 +184,7 @@
     encodageDouteux: false,
     finAbimee: false,
     plusieursFichiers: false,
-    classeur: null,      // fichier lu dans un classeur Excel : { feuille, nbFeuilles }
+    classeur: null,      // fichier lu dans un classeur Excel : { feuille, nbFeuilles, reconnue }
     recalculEnAttente: null, // nouveau découpage du tableau pas encore fait
     tcd: null,           // tableau croisé : données préparées, réglages, filtre
     revue: null,         // revue des comptes : balance lue et résultat (effacés avec la balance)
@@ -418,7 +418,7 @@
         var resultat;
         var sorte = etat.outil === 'revue' && K ? K.nature(octets) : null;
         try {
-          resultat = sorte === 'zip' ? K.lire(octets) : C.analyser(octets);
+          resultat = sorte === 'zip' ? K.lire(octets, R.ressembleABalance) : C.analyser(octets);
         } catch (e) {
           resultat = { ok: false, erreur: 'lecture' };
         }
@@ -434,7 +434,7 @@
         }
         if (sorte === 'zip') {
           // Classeur : pas de texte à découper, pas d'encodage à reconnaître.
-          etat.classeur = { feuille: resultat.feuille, nbFeuilles: resultat.nbFeuilles };
+          etat.classeur = { feuille: resultat.feuille, nbFeuilles: resultat.nbFeuilles, reconnue: resultat.reconnue };
           resultat.texte = null;
           resultat.separateur = null;
           resultat.encodage = '';
@@ -513,7 +513,8 @@
     }
     if (etat.classeur && etat.classeur.nbFeuilles > 1) {
       textes.push('Ce classeur a ' + nombre(etat.classeur.nbFeuilles) + ' feuilles' + deuxPoints + 'seule la feuille ' +
-        guillemets(etat.classeur.feuille) + ' est lue (la première qui contient des données).');
+        guillemets(etat.classeur.feuille) + ' est lue (' + (etat.classeur.reconnue ? 'la première qui ressemble à une balance' :
+        'aucune ne ressemble à une balance, c’est la première qui contient des données') + ').');
     }
     if (etat.encodageDouteux) {
       textes.push('Les accents de ce fichier ne sont peut-être pas bien reconnus (fichier créé par un ancien logiciel)' +

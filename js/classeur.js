@@ -474,16 +474,18 @@
   /* Fonction principale                                                */
   /* ------------------------------------------------------------------ */
 
-  // Lit la première feuille visible qui contient quelque chose.
+  // Lit la première feuille visible que « convient(lignes) » accepte ; à défaut
+  // (ou sans cette fonction), la première qui contient quelque chose.
   // Renvoie { ok: true, lignes, colonnes, lignesVides, longueurMax, feuille,
-  // nbFeuilles } ou { ok: false, erreur } avec, pour « erreur » :
+  // nbFeuilles, reconnue } ou { ok: false, erreur } avec, pour « erreur » :
   //   'classeur-ancien'    ancien format .xls, ou classeur protégé par mot de passe
   //   'classeur-format'    archive qui n'est pas un classeur .xlsx (.xlsb, .ods…)
   //   'classeur-vide'      aucune feuille visible ne contient de données
   //   'classeur-trop-gros' feuille trop volumineuse
   //   'classeur'           fichier abîmé ou illisible
-  function lire(octets) {
+  function lire(octets, convient) {
     try {
+      var premiere = null;
       var sorte = nature(octets);
       if (sorte === 'ancien') refuser('classeur-ancien');
       if (sorte !== 'zip') refuser('classeur');
@@ -500,17 +502,22 @@
         for (var k = 0; k < lue.lignes.length; k++) {
           if (lue.lignes[k].length === 0) vides++;
         }
-        return {
+        var accepte = Boolean(convient && convient(lue.lignes));
+        if (premiere && !accepte) continue;
+        var sortie = {
           ok: true,
           lignes: lue.lignes,
           colonnes: lue.colonnes,
           lignesVides: vides,
           longueurMax: lue.longueurMax,
           feuille: feuilles[i].nom,
-          nbFeuilles: feuilles.length
+          nbFeuilles: feuilles.length,
+          reconnue: accepte
         };
+        if (accepte || !convient) return sortie;
+        premiere = sortie;
       }
-      return { ok: false, erreur: 'classeur-vide' };
+      return premiere || { ok: false, erreur: 'classeur-vide' };
     } catch (e) {
       if (e instanceof Refus) return { ok: false, erreur: e.code };
       // Mémoire insuffisante, par exemple.

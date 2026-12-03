@@ -206,6 +206,20 @@ describe('Classeur : contenu des cases', () => {
     assert.deepEqual([lu.ok, lu.feuille, lu.nbFeuilles, lu.lignes[0][0]], [true, 'Balance', 4, '2']);
   });
 
+  it('saute les feuilles qui ne sont pas une balance', () => {
+    const ligne = (r, a, b, c) => '<row r="' + r + '">' + [a, b, c].map((v, j) =>
+      '<c r="' + 'ABC'[j] + r + '" t="inlineStr"><is><t>' + v + '</t></is></c>').join('') + '</row>';
+    const balance = (solde) => ligne(1, 'Compte', 'Libellé', 'Solde') + ligne(2, '101000', 'Capital', '-' + solde) +
+      ligne(3, '521000', 'Banque', solde) + ligne(4, '571000', 'Caisse', '5') + ligne(5, '601000', 'Achats', '7');
+    const garde = { nom: 'Garde', xml: ligne(1, 'Dossier', 'Exercice', '2026') };
+    const lu = K.lire(classeur([garde, { nom: 'Cachée', cachee: true, xml: balance('1') },
+      { nom: 'Balance', xml: balance('10') }, { nom: 'N-1', xml: balance('20') }]), R.ressembleABalance);
+    assert.deepEqual([lu.feuille, lu.reconnue, lu.nbFeuilles, lu.lignes[2][2]], ['Balance', true, 4, '10']);
+    // Aucune balance : la première feuille qui contient des données, comme avant.
+    const sans = K.lire(classeur([garde, { nom: 'Notes', xml: ligne(1, 'a', 'b', 'c') }]), R.ressembleABalance);
+    assert.deepEqual([sans.ok, sans.feuille, sans.reconnue], [true, 'Garde', false]);
+  });
+
   it('relit le fichier Excel produit par la revue elle-même', () => {
     const b = { comptes: [{ ligne: 1, numero: '521000', intitule: 'Banque « A » & co', solde: -1250.5, illisible: false }] };
     const regles = R.lireReferentiel([['Règle', 'Comptes', 'Contrôle'], ['B1', '52', 'Solde débiteur']]).regles;

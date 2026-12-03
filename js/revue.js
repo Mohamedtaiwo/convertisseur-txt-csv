@@ -427,6 +427,16 @@
     return sortie;
   }
 
+  // Ces lignes sont-elles celles d'une balance ? Il faut une colonne de comptes,
+  // des colonnes de solde, et au moins trois comptes lisibles dont un non nul.
+  // Sert à choisir la feuille d'un classeur qui en a plusieurs.
+  function ressembleABalance(lignes) {
+    var balance = lireBalance(lignes, detecterColonnes(lignes));
+    var lisibles = balance.comptes.filter(function (c) { return !c.illisible; });
+    return balance.complet && lisibles.length >= 3 && balance.illisibles < lisibles.length &&
+      lisibles.some(function (c) { return c.solde !== 0; });
+  }
+
   /* ------------------------------------------------------------------ */
   /* Référentiel de règles                                              */
   /* ------------------------------------------------------------------ */
@@ -1060,6 +1070,7 @@
     lireMontant: lireMontant,
     detecterColonnes: detecterColonnes,
     lireBalance: lireBalance,
+    ressembleABalance: ressembleABalance,
     lireControle: lireControle,
     lireComptes: lireComptes,
     lireReferentiel: lireReferentiel,
